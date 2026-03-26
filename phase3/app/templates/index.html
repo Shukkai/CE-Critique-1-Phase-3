@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 3 – WebAuthn Passkey Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface-hover: #222632;
+      --border: #2e3345;
+      --text: #e4e6ef;
+      --text-muted: #8b8fa3;
+      --accent: #6c8cff;
+      --accent-glow: rgba(108, 140, 255, 0.25);
+      --success: #34d399;
+      --success-bg: rgba(52, 211, 153, 0.08);
+      --error: #f87171;
+      --error-bg: rgba(248, 113, 113, 0.08);
+      --warn: #fbbf24;
+      --radius: 12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .card h1 {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 1.15rem;
+      font-weight: 500;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    .card .subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+
+    .icon-circle {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 1.25rem;
+      font-size: 1.5rem;
+    }
+    .icon-key { background: var(--accent-glow); }
+    .icon-check { background: var(--success-bg); }
+
+    label {
+      display: block;
+      font-size: 0.78rem; font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 0.7rem 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 1.5rem;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .btn-row { display: flex; gap: 0.75rem; }
+
+    button {
+      padding: 0.72rem 1rem;
+      border: none; border-radius: 8px;
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-weight: 600; font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-register { flex: 1; background: var(--accent); color: #fff; }
+    .btn-register:hover { background: #5a7aee; }
+
+    .btn-login { flex: 1; background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-login:hover { background: var(--surface-hover); }
+
+    .btn-logout {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text-muted); margin-top: 1.5rem; width: 100%;
+    }
+    .btn-logout:hover { background: var(--surface-hover); color: var(--text); }
+
+    #status {
+      margin-top: 1.25rem;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      display: none;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    #status.success {
+      display: block;
+      background: var(--success-bg); color: var(--success);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+    }
+    #status.error {
+      display: block;
+      background: var(--error-bg); color: var(--error);
+      border: 1px solid rgba(248, 113, 113, 0.2);
+    }
+
+    .info {
+      margin-top: 1.5rem;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      background: rgba(108, 140, 255, 0.06);
+      border: 1px solid rgba(108, 140, 255, 0.12);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+    .info strong { color: var(--text); }
+
+    /* ── Dashboard ── */
+    #viewLogin { display: block; }
+    #viewDashboard { display: none; }
+
+    .dash-header {
+      display: flex; align-items: center; gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .dash-header .icon-circle { margin-bottom: 0; flex-shrink: 0; }
+    .dash-header h2 { font-size: 1rem; font-weight: 600; color: var(--success); }
+    .dash-header p { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+
+    .cred-section {
+      margin-bottom: 0.75rem;
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .cred-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.35rem;
+    }
+
+    .cred-value {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.73rem;
+      word-break: break-all;
+      line-height: 1.6;
+    }
+
+    .flow-steps {
+      display: flex; gap: 0.5rem;
+      margin-top: 1.25rem; flex-wrap: wrap;
+    }
+
+    .flow-step {
+      flex: 1; min-width: 100px;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.7rem; line-height: 1.45;
+    }
+    .flow-step .step-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 600; color: var(--accent);
+      font-size: 0.66rem; margin-bottom: 0.15rem;
+    }
+    .flow-step .step-text { color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<!-- ════════════ LOGIN / REGISTER VIEW ════════════ -->
+<div class="card" id="viewLogin">
+  <div class="icon-circle icon-key">🔑</div>
+  <h1>Phase 3 — WebAuthn</h1>
+  <p class="subtitle">Authenticate with a Passkey (asymmetric 2FA)</p>
+
+  <label for="username">Username</label>
+  <input type="text" id="username" placeholder="Enter your username" autocomplete="username webauthn" />
+
+  <div class="btn-row">
+    <button class="btn-register" id="btnRegister" onclick="startRegister()">Register</button>
+    <button class="btn-login" id="btnLogin" onclick="startLogin()">Login</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div class="info">
+    <strong>How it works:</strong> Registration saves a private key on your device.
+    Login signs a server challenge with that key — the server verifies using only
+    your public key. No passwords involved.
+  </div>
+</div>
+
+<!-- ════════════ SUCCESS DASHBOARD VIEW ════════════ -->
+<div class="card" id="viewDashboard" style="max-width:540px;">
+
+  <div class="dash-header">
+    <div class="icon-circle icon-check">✅</div>
+    <div>
+      <h2 id="dashTitle">You're logged in!</h2>
+      <p id="dashSubtitle">Authenticated via WebAuthn passkey</p>
+    </div>
+  </div>
+
+  <div class="cred-section">
+    <div class="cred-label" style="color:var(--text-muted);">Username</div>
+    <div class="cred-value" style="color:var(--text);" id="dashUser"></div>
+  </div>
+
+  <div class="cred-section">
+    <div class="cred-label" style="color:var(--accent);">Credential ID</div>
+    <div class="cred-value" style="color:var(--accent);" id="dashCredId"></div>
+  </div>
+
+  <div class="cred-section">
+    <div class="cred-label" style="color:var(--success);">Public Key <span style="font-weight:400;text-transform:none;letter-spacing:0;">(stored on server)</span></div>
+    <div class="cred-value" style="color:var(--success);" id="dashPubKey"></div>
+  </div>
+
+  <div class="cred-section">
+    <div class="cred-label" style="color:var(--error);">Private Key</div>
+    <div class="cred-value" style="color:var(--error);">Stored on your device — never sent to the server</div>
+  </div>
+
+  <div class="cred-section">
+    <div class="cred-label" style="color:var(--warn);">Login Count <span style="font-weight:400;text-transform:none;letter-spacing:0;">(server-tracked)</span></div>
+    <div class="cred-value" style="color:var(--warn);" id="dashLoginCount"></div>
+  </div>
+
+  <div class="cred-section">
+    <div class="cred-label" style="color:var(--text-muted);">Authenticator Sign Count <span style="font-weight:400;text-transform:none;letter-spacing:0;">(device-reported)</span></div>
+    <div class="cred-value" style="color:var(--text-muted);" id="dashSignCount"></div>
+  </div>
+
+  <div class="flow-steps" id="dashFlow"></div>
+
+  <button class="btn-logout" onclick="logout()">Sign out</button>
+</div>
+
+<script>
+// ── Helpers: base64url ↔ ArrayBuffer ──────────────────────────────────
+
+function base64urlToBuffer(base64url) {
+  let base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+  while (base64.length % 4 !== 0) base64 += '=';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function bufferToBase64url(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────
+
+function showStatus(msg, type) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = type;
+}
+
+function clearStatus() {
+  const el = document.getElementById('status');
+  el.textContent = '';
+  el.className = '';
+}
+
+function setLoading(loading) {
+  document.getElementById('btnRegister').disabled = loading;
+  document.getElementById('btnLogin').disabled = loading;
+}
+
+// ── View switching ────────────────────────────────────────────────────
+
+function showDashboard(data) {
+  document.getElementById('viewLogin').style.display = 'none';
+  const dash = document.getElementById('viewDashboard');
+  dash.style.display = 'block';
+
+  document.getElementById('dashUser').textContent = data.username;
+  document.getElementById('dashCredId').textContent = data.credential_id;
+  document.getElementById('dashPubKey').textContent = data.public_key;
+  document.getElementById('dashSignCount').textContent = data.sign_count;
+  document.getElementById('dashLoginCount').textContent = data.login_count;
+
+  if (data.action === 'register') {
+    document.getElementById('dashTitle').textContent = 'Registration successful!';
+    document.getElementById('dashSubtitle').textContent = 'Your passkey has been created and stored';
+    renderFlow([
+      { num: '01', text: 'Server generated a challenge' },
+      { num: '02', text: 'Browser created a key pair' },
+      { num: '03', text: 'Private key saved on device' },
+      { num: '04', text: 'Public key sent to server' },
+    ]);
+  } else {
+    document.getElementById('dashTitle').textContent = `Welcome back, ${data.username}!`;
+    document.getElementById('dashSubtitle').textContent = 'Authenticated via WebAuthn passkey';
+    renderFlow([
+      { num: '01', text: 'Server sent a random challenge' },
+      { num: '02', text: 'Device signed the challenge' },
+      { num: '03', text: 'Signature sent to server' },
+      { num: '04', text: 'Server verified with public key' },
+    ]);
+  }
+}
+
+function renderFlow(steps) {
+  document.getElementById('dashFlow').innerHTML = steps.map(s => `
+    <div class="flow-step">
+      <div class="step-num">Step ${s.num}</div>
+      <div class="step-text">${s.text}</div>
+    </div>
+  `).join('');
+}
+
+function logout() {
+  document.getElementById('viewDashboard').style.display = 'none';
+  document.getElementById('viewLogin').style.display = 'block';
+  clearStatus();
+}
+
+// ── Registration ──────────────────────────────────────────────────────
+
+async function startRegister() {
+  const username = document.getElementById('username').value.trim();
+  if (!username) { showStatus('Please enter a username.', 'error'); return; }
+
+  setLoading(true);
+
+  try {
+    const beginRes = await fetch('/register/begin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username }),
+    });
+    const beginData = await beginRes.json();
+
+    if (beginData.error) { showStatus(beginData.error, 'error'); setLoading(false); return; }
+
+    const publicKey = {
+      challenge: base64urlToBuffer(beginData.challenge),
+      rp: beginData.rp,
+      user: {
+        id: base64urlToBuffer(beginData.user.id),
+        name: beginData.user.name,
+        displayName: beginData.user.displayName,
+      },
+      pubKeyCredParams: beginData.pubKeyCredParams,
+      timeout: beginData.timeout || 60000,
+      authenticatorSelection: beginData.authenticatorSelection || {},
+      attestation: beginData.attestation || 'none',
+      excludeCredentials: (beginData.excludeCredentials || []).map(c => ({
+        ...c, id: base64urlToBuffer(c.id),
+      })),
+    };
+
+    const credential = await navigator.credentials.create({ publicKey });
+
+    const attestationBody = {
+      id: credential.id,
+      rawId: bufferToBase64url(credential.rawId),
+      type: credential.type,
+      response: {
+        attestationObject: bufferToBase64url(credential.response.attestationObject),
+        clientDataJSON: bufferToBase64url(credential.response.clientDataJSON),
+      },
+    };
+
+    const completeRes = await fetch('/register/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, credential: attestationBody }),
+    });
+    const completeData = await completeRes.json();
+
+    if (completeData.error) {
+      showStatus(completeData.error, 'error');
+    } else {
+      showStatus(`Registration successful! User '${username}' can now log in with their passkey.`, 'success');
+    }
+
+  } catch (err) {
+    if (err.name === 'NotAllowedError') {
+      showStatus('Registration cancelled — the "save private key" process was dismissed.', 'error');
+    } else {
+      showStatus('Registration failed: ' + err.message, 'error');
+    }
+  }
+
+  setLoading(false);
+}
+
+// ── Login ─────────────────────────────────────────────────────────────
+
+async function startLogin() {
+  const username = document.getElementById('username').value.trim();
+  if (!username) { showStatus('Please enter a username.', 'error'); return; }
+
+  setLoading(true);
+
+  try {
+    const beginRes = await fetch('/login/begin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username }),
+    });
+    const beginData = await beginRes.json();
+
+    if (beginData.error) { showStatus(beginData.error, 'error'); setLoading(false); return; }
+
+    const publicKey = {
+      challenge: base64urlToBuffer(beginData.challenge),
+      rpId: beginData.rpId,
+      timeout: beginData.timeout || 60000,
+      userVerification: beginData.userVerification || 'discouraged',
+      allowCredentials: (beginData.allowCredentials || []).map(c => ({
+        type: c.type, id: base64urlToBuffer(c.id),
+      })),
+    };
+
+    const assertion = await navigator.credentials.get({ publicKey });
+
+    const assertionBody = {
+      id: assertion.id,
+      rawId: bufferToBase64url(assertion.rawId),
+      type: assertion.type,
+      response: {
+        authenticatorData: bufferToBase64url(assertion.response.authenticatorData),
+        clientDataJSON: bufferToBase64url(assertion.response.clientDataJSON),
+        signature: bufferToBase64url(assertion.response.signature),
+        userHandle: assertion.response.userHandle
+          ? bufferToBase64url(assertion.response.userHandle) : null,
+      },
+    };
+
+    const completeRes = await fetch('/login/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, credential: assertionBody }),
+    });
+    const completeData = await completeRes.json();
+
+    if (completeData.error) {
+      showStatus(completeData.error, 'error');
+    } else {
+      showDashboard({
+        action: 'login', username,
+        credential_id: completeData.credential_id,
+        public_key: completeData.public_key,
+        sign_count: completeData.sign_count,
+        login_count: completeData.login_count,
+      });
+    }
+
+  } catch (err) {
+    if (err.name === 'NotAllowedError') {
+      showStatus('Login cancelled — the authentication process was dismissed.', 'error');
+    } else {
+      showStatus('Login failed: ' + err.message, 'error');
+    }
+  }
+
+  setLoading(false);
+}
+</script>
+</body>
+</html>
